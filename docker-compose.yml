@@ -6,11 +6,8 @@ services:
       POSTGRES_DB: sothea
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres123
-    ports:
-      - '5433:5432'
-    command: postgres -c listen_addresses='*'
     volumes:
-      - postgres-data-2:/var/lib/postgresql
+      - postgres-data:/var/lib/postgresql
       - ./sql:/docker-entrypoint-initdb.d:z
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U postgres -d sothea']
@@ -19,13 +16,12 @@ services:
       retries: 5
 
   backend:
-    image: sothea-biometrics-backend:latest
-    ports:
-      - ${BACKEND_PORT:-3333}:3000
+    build:
+      context: ../Sothea-Backend
     environment:
       PORT: 3000
       SECRET_KEY: ${SECRET_KEY:-aedbfcbbaffa2a82eff7b2bcac561afb}
-      DATABASE_URL: postgres://postgres:postgres123@postgres:5432/sothea
+      DATABASE_URL: ${DATABASE_URL:-postgres://postgres:postgres123@postgres:5432/sothea}
       TIMEZONE: Asia/Phnom_Penh
       MEDIA_ROOT: /media
     depends_on:
@@ -33,33 +29,42 @@ services:
         condition: service_healthy
     volumes:
       - ./uploads:/media:rw
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   frontend:
-    image: sothea-biometrics-frontend:latest
+    build:
+      context: ../Sothea-Frontend
+      args:
+        VITE_API_URL: ${API_URL:-/api}
+    environment:
+      BACKEND_HOST: http://backend:3000
     ports:
       - "${FRONTEND_PORT:-3000}:80"
 
   nginx:
-    image: nginx:1.31.6-alpine
+    image: nginx:stable
     ports:
-      - "8000:80"
+      - "8888:80"
     environment:
-      - FRONTEND_HOST=http://frontend:80
-      - BACKEND_HOST=http://backend:3000
-    depends_on:
-      - backend
-      - frontend
+      - FRONTEND_HOST_1=host.docker.internal:5174
+      - FRONTEND_HOST_2=host.docker.internal:5173
+      - FRONTEND_HOST_3=frontend:80
+      - BACKEND_HOST_1=host.docker.internal:3001
+      - BACKEND_HOST_2=backend:3000
+      - NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
     volumes:
       - ./nginx.conf:/etc/nginx/templates/default.conf.template
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    command: tunnel run
-    depends_on:
-      - nginx
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel --no-autoupdate run
+  #   depends_on:
+  #     - frontend
+  #   environment:
+  #     TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
 
 volumes:
   postgres-data:
-  postgres-data-2:
