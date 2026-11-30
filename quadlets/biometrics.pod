@@ -1,6 +1,4 @@
 [Pod]
-PublishPort=80:80
-PublishPort=443:443
 PublishPort=[::]:80:80
 PublishPort=[::]:443:443
 ExitPolicy=continue
