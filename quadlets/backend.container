@@ -6,7 +6,7 @@ Pod=biometrics.pod
 Image=localhost/backend:latest
 Volume=/home/biometrics/uploads:/media:Z,U
 Environment=PORT=3000
-Environment=DATABASE_URL=postgresql://biometrics@host.containers.internal:5432/biometrics
+Environment=DATABASE_URL=postgresql://biometrics@192.168.255.254:5432/biometrics
 Environment=TIMEZONE=Asia/Phnom_Penh
 Environment=MEDIA_ROOT=/media
 Environment=FLASK_DEBUG=0
